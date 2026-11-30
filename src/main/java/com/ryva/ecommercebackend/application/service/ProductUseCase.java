@@ -2,15 +2,17 @@ package com.ryva.ecommercebackend.application.service;
 
 import com.ryva.ecommercebackend.application.port.in.ProductUseCasePort;
 import com.ryva.ecommercebackend.application.port.out.ProductPersistencePort;
+import com.ryva.ecommercebackend.domain.exception.ProductAlreadyExistsException;
+import com.ryva.ecommercebackend.domain.exception.ProductNotFoundException;
 import com.ryva.ecommercebackend.domain.model.Product;
-import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.UUID;
 
 @Service
-@AllArgsConstructor
+@RequiredArgsConstructor
 public class ProductUseCase implements ProductUseCasePort {
 
     private final ProductPersistencePort persistence;
@@ -20,13 +22,13 @@ public class ProductUseCase implements ProductUseCasePort {
 
         Product newProduct = Product.create(
                 product.getName(),
-                product.getSku(),
                 product.getDescription(),
+                product.getSku(),
                 product.getPrice()
         );
 
         if (persistence.existsBySku(newProduct.getSku())) {
-            throw new RuntimeException("SKU já existente" + newProduct.getSku());
+            throw new ProductAlreadyExistsException("SKU já existente: " + newProduct.getSku());
         }
 
         return persistence.save(newProduct);
@@ -37,8 +39,8 @@ public class ProductUseCase implements ProductUseCasePort {
 
         List<Product> products = persistence.findAll();
 
-        if (products.isEmpty()) {
-            throw new RuntimeException("Nenhum produto encontrado!");
+        if (products == null) {
+            throw new ProductNotFoundException("Nenhum produto encontrado!");
         }
 
         return products;
@@ -48,17 +50,16 @@ public class ProductUseCase implements ProductUseCasePort {
     public Product findById(UUID id) {
 
         return persistence.findById(id)
-                .orElseThrow(() -> new RuntimeException("produto não encontrado!"));
+                .orElseThrow(() -> new ProductNotFoundException("Produto não encontrado para o ID: " + id));
     }
 
     @Override
     public Product update(UUID id, Product product) {
 
-        Product existProduct = persistence.findById(id)
-                .orElseThrow(() -> new RuntimeException("produto não encontrado!"));
+        Product existProduct = findById(id);
 
         if (persistence.existsBySkuAndIdNot(product.getSku(), id)) {
-            throw new RuntimeException("SKU já pertence a outro produto!" + product.getSku());
+            throw new ProductAlreadyExistsException("SKU já pertence a outro produto " + product.getSku());
         }
 
         existProduct.update(
@@ -75,10 +76,10 @@ public class ProductUseCase implements ProductUseCasePort {
     public void changeStatus(UUID id, boolean active) {
 
         Product product = persistence.findById(id)
-                .orElseThrow(() -> new RuntimeException("produto não encontrado!"));
+                .orElseThrow(() -> new ProductNotFoundException("Produto não encontrado para o ID: " + id));
 
         if (persistence.existsBySkuAndIdNot(product.getSku(), id)) {
-            throw new RuntimeException("SKU já pertence a outro produto!" + product.getSku());
+            throw new ProductAlreadyExistsException("SKU já pertence a outro produto " + product.getSku());
         }
 
         if (active) {
@@ -93,6 +94,6 @@ public class ProductUseCase implements ProductUseCasePort {
     @Override
     public void delete(UUID id) {
         persistence.delete(id)
-                .orElseThrow(() -> new RuntimeException(""));
+                .orElseThrow(() -> new ProductNotFoundException("Produto não encontrado para ID: " + id));
     }
 }
